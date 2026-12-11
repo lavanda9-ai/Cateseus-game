@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Cateseus Mini World</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8bd7ff;font-family:system-ui,Arial}canvas{display:block}
+#hud{position:fixed;top:12px;left:12px;color:#17324a;background:#ffffffd9;padding:9px 13px;border-radius:14px;font-weight:800;box-shadow:0 3px 12px #2345}
+#hint{position:fixed;top:12px;right:12px;background:#ffffffd9;color:#17324a;padding:8px 12px;border-radius:12px;font-size:12px}
+#pad{position:fixed;bottom:18px;left:18px;display:grid;grid-template-columns:54px 54px 54px;grid-template-rows:54px 54px;gap:6px}
+.ctrl{border:0;border-radius:16px;background:#ffffffd9;color:#18334b;font-size:24px;font-weight:900;box-shadow:0 3px 10px #2345;touch-action:none}
+#up{grid-column:2}#left{grid-column:1;grid-row:2}#down{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}
+#restart{position:fixed;bottom:22px;right:18px;border:0;border-radius:14px;padding:12px 16px;background:#18334b;color:white;font-weight:800}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#8bd7ff;color:#17324a;font-weight:800}
+</style>
+</head>
+<body>
+<div id="hud">🐱 CATESEUS · Koin: <span id="score">0</span>/10</div>
+<div id="hint">Jelajahi pulau dan kumpulkan koin!</div>
+<div id="pad"><button class="ctrl" id="up">▲</button><button class="ctrl" id="left">◀</button><button class="ctrl" id="down">▼</button><button class="ctrl" id="right">▶</button></div>
+<button id="restart">Ulangi</button><div id="loading">Memuat dunia Cateseus…</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=> {
+const loading=document.getElementById('loading');
+if(!window.THREE){loading.textContent='Koneksi internet diperlukan untuk memuat dunia 3D.';return;}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bd7ff);scene.fog=new THREE.Fog(0x8bd7ff,22,48);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,100);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x628b55,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-7,12,8);sun.castShadow=true;scene.add(sun);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const grass=mat(0x59bd62),sand=mat(0xe8d19a),wood=mat(0x80502c),leaf=mat(0x258b50),dark=mat(0x202b39),white=mat(0xffffff),pink=mat(0xff9eb5),catmat=mat(0xf0a43b),gold=mat(0xffcf32,.35);
+const island=new THREE.Mesh(new THREE.CylinderGeometry(15,16,1.5,48),grass);island.position.y=-.8;island.receiveShadow=true;scene.add(island);
+const beach=new THREE.Mesh(new THREE.CylinderGeometry(15.2,16.1,.35,48),sand);beach.position.y=-1.55;scene.add(beach);
+const water=new THREE.Mesh(new THREE.CircleGeometry(40,64),mat(0x38bde0,.4));water.rotation.x=-Math.PI/2;water.position.y=-1.85;scene.add(water);
+function tree(x,z,s=1){let t=new THREE.Group();let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.25*s,1.5*s,8),wood);trunk.position.y=.0;trunk.castShadow=true;t.add(trunk);let crown=new THREE.Mesh(new THREE.ConeGeometry(.95*s,2.1*s,8),leaf);crown.position.y=1.45*s;crown.castShadow=true;t.add(crown);t.position.set(x,0,z);scene.add(t)}
+[[-7,-5],[-9,1],[-5,7],[7,-7],[9,1],[5,7],[0,-10]].forEach((p,i)=>tree(p[0],p[1],.8+(i%3)*.18));
+function rock(x,z,s){let m=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),mat(0x87939a));m.position.set(x,s*.45,z);m.castShadow=true;scene.add(m)}
+rock(-4,-2,.8);rock(5,3,.7);rock(-8,5,.5);rock(8,-4,.6);
+// Cat character, built from simple 3D shapes
+const cat=new THREE.Group();scene.add(cat);
+function sphere(parent,scale,material,pos){let o=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),material);o.scale.set(...scale);o.position.set(...pos);o.castShadow=true;parent.add(o);return o}
+sphere(cat,[.48,.55,.38],catmat,[0,.78,0]);sphere(cat,[.48,.43,.42],catmat,[0,1.42,0]);
+for(const x of [-.3,.3]){let ear=new THREE.Mesh(new THREE.ConeGeometry(.18,.42,4),catmat);ear.position.set(x,1.78,0);ear.rotation.z=x<0?.18:-.18;cat.add(ear);let inner=new THREE.Mesh(new THREE.ConeGeometry(.09,.24,4),pink);inner.position.set(x,1.79,.075);cat.add(inner);sphere(cat,[.055,.07,.035],white,[x*.55,1.48,.38]);sphere(cat,[.025,.04,.02],dark,[x*.55,1.48,.412]);}
+sphere(cat,[.09,.06,.05],pink,[0,1.32,.405]);
+let tail=sphere(cat,[.13,.4,.13],catmat,[.42,.68,-.28]);tail.rotation.z=-.8;
+for(const x of [-.25,.25])sphere(cat,[.14,.28,.14],catmat,[x,.28,.03]);
+cat.position.set(0,0,0);
+const coins=[];for(let i=0;i<10;i++){let a=i*Math.PI*2/10+.2,r=6+(i%3)*2;let c=new THREE.Mesh(new THREE.TorusGeometry(.35,.12,10,20),gold);c.position.set(Math.cos(a)*r,.65,Math.sin(a)*r);c.rotation.x=Math.PI/2;c.castShadow=true;scene.add(c);coins.push(c)}
+const keys={};let score=0;
+const scoreNode=document.getElementById('score');
+function bind(id,key){let b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false))}
+bind('up','up');bind('down','down');bind('left','left');bind('right','right');
+addEventListener('keydown',e=>{let k={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'}[e.key];if(k)keys[k]=true});
+addEventListener('keyup',e=>{let k={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'}[e.key];if(k)keys[k]=false});
+document.getElementById('restart').onclick=()=>{cat.position.set(0,0,0);score=0;scoreNode.textContent=0;coins.forEach(c=>c.visible=true)};
+let last=performance.now();function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-last)/1000,.04);last=now;
+let dx=(keys.right?1:0)-(keys.left?1:0),dz=(keys.down?1:0)-(keys.up?1:0);if(dx||dz){let len=Math.hypot(dx,dz);dx/=len;dz/=len;cat.position.x+=dx*4*dt;cat.position.z+=dz*4*dt;cat.rotation.y=Math.atan2(dx,dz);cat.position.x=THREE.MathUtils.clamp(cat.position.x,-13,13);cat.position.z=THREE.MathUtils.clamp(cat.position.z,-13,13);cat.position.y=Math.abs(Math.sin(now*.012))*.06;}
+coins.forEach(c=>{if(c.visible){c.rotation.z+=dt*1.8;c.position.y=.65+Math.sin(now*.003+c.position.x)*.12;if(cat.position.distanceTo(c.position)<1){c.visible=false;score++;scoreNode.textContent=score;}}});
+let target=new THREE.Vector3(cat.position.x,cat.position.y+2,cat.position.z);let camPos=new THREE.Vector3(cat.position.x,cat.position.y+5,cat.position.z+8);camera.position.lerp(camPos,.08);camera.lookAt(target);renderer.render(scene,camera);
+}requestAnimationFrame(animate);loading.remove();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();
+</script></body></html>
